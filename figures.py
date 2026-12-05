@@ -13,10 +13,10 @@ from model import (
     simulate, 
     simulate_rate_stress, 
     rate_stress_and_switch, 
-    simulate_with_extinction
+    base_model_stressSwitch,
     )
 
-OUT = "figures"   # name of folder to store the figures
+OUT = "figuresReviewFinal"   # name of folder to store the figures
 Path(OUT).mkdir(exist_ok=True, parents=True)
 # plot style 
 plt.rcParams.update({"figure.dpi": 140,"savefig.dpi": 200,"font.size": 10.5,"axes.spines.top": False,"axes.spines.right": False,"axes.titlesize": 11.5,"axes.titleweight": "bold",})
@@ -41,8 +41,8 @@ def style_twinx(ax2):
 
 # FIGURE 0 — baseline community
 def fig0_baseline():
-    p = Params(Rcap=0.3)
-    y0 = [1, 0.5, 0.1, 0.5, 0.0]
+    p = Params(Rcap=0.5)
+    y0 = [0.5, 0.5, 0.1, 0.5, 0.0]
     sol = simulate(base_model, y0, (0, 150), p, n=1500)
     t = sol.t
     R, A, M, B, P = sol.y
@@ -69,10 +69,11 @@ def fig1a_threeInstabilities():
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.6))
 
     # a. evolutionary: cheater invasion 
-    p = Params(Rcap=0.3, coupled_production=False)
+    p = Params(Rcap=0.5, coupled_production=False)
     y0 = [0.5, 0.5, 0.01, 0.49, 0.01, 0.0]
     sol = simulate(evo_model, y0, (0, 400), p, n=1500)
     t = sol.t
+    #R, A, M, B, P = sol.y
     Bp, Bc, P = sol.y[3], sol.y[4], sol.y[5]
     frac = Bp / (Bp + Bc + 1e-15)
     ax = axes[0]
@@ -88,11 +89,13 @@ def fig1a_threeInstabilities():
     style_twinx(ax)
 
     # b. ecological: paradox of enrichment
-    p = Params(Rcap=2.912121)
-    y0 = [1.5, 0.5, 0.1, 0.5, 0.0]
+    p = Params(Rcap=3)
+    y0 = [1.0, 0.5, 0.1, 0.5, 0.0]
 
-    t, y = simulate_with_extinction(base_model, y0, (0, 400), p, n=1000)
-    B, P = y[3],y[4]
+    sol = simulate(base_model, y0, (0, 400), p, n=1000)
+    t = sol.t
+    R, A, M, B, P = sol.y
+    #B, P = y[3],y[4]
     ax = axes[1]
     ax.plot(t, B, color=COL_B, lw=1.5)
     ax.axhline(0, color=COL_BAD, lw=1, ls=":")
@@ -106,16 +109,15 @@ def fig1a_threeInstabilities():
 
     # c. Increase death rate for B
     y0 = [0.5, 0.5, 0.1, 0.5, 0.0]
-    p = Params(Rcap=0.3, Ballee=0.01, homeostasis=0, costM=0)
-    t, y = simulate_rate_stress(base_model, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.5)
-
+    p = Params(Rcap=0.5, homeostasis=0, costM=0)
+    t,y = simulate_rate_stress(base_model, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.5)
     B, P = y[3], y[4]
     ax = axes[2]
     ax.plot(t, B, color=COL_B, lw=2)
     ax.axvline(150, color="grey", lw=1, ls="--")
     ax.axvline(160, color="grey", lw=1, ls="--")
     ax.text(150, ax.get_ylim()[1]*0.05, " start", fontsize=8, color="grey")
-    ax.text(150, ax.get_ylim()[1]*0.05, " end", fontsize=8, color="grey")
+    ax.text(160, ax.get_ylim()[1]*0.05, " end", fontsize=8, color="grey")
     ax.set_xlabel("time"); ax.set_ylabel("species B biomass")
     ax2 = ax.twinx()
     ax2.plot(t, P, color=COL_P, lw=1.6, ls="--")
@@ -134,8 +136,8 @@ def fig1b_threeInterventions():
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.6))
 
     # a. evolutionary fix: obligate coupling
-    p = Params(Rcap=0.3, coupled_production=True)
-    y0 = [1.5, 0.5, 0.01, 0.49, 0.01, 0.0]
+    p = Params(Rcap=0.5, coupled_production=True)
+    y0 = [0.5, 0.5, 0.01, 0.49, 0.01, 0.0]
     sol = simulate(evo_model, y0, (0, 400), p, n=1500)
     t = sol.t
     Bp, Bc, P = sol.y[3], sol.y[4], sol.y[5]
@@ -153,10 +155,12 @@ def fig1b_threeInterventions():
     style_twinx(ax)
 
     # b. ecological fix: negative self-regulation
-    p = Params(Rcap=2.912121,selfreg=0.0152)
-    y0 = [1.5, 0.5, 0.1, 0.5, 0.0]
-    t, y = simulate_with_extinction(base_model, y0, (0, 400), p)
-    B, P = y[3], y[4]
+    p = Params(Rcap=3,sA=0.5)
+    y0 = [1.0, 0.5, 0.1, 0.5, 0.0]
+    sol = simulate(base_model, y0, (0, 400), p)
+    t = sol.t
+    R, A, M, B, P = sol.y
+    #B, P = y[3], y[4]
     ax = axes[1]
     ax.plot(t, B, color=COL_GOOD, lw=1.5)
     ax.axhline(0, color=COL_BAD, lw=1, ls=":")
@@ -170,9 +174,8 @@ def fig1b_threeInterventions():
 
     # c. Increase death rate for a while
     y0 = [0.5, 0.5, 0.1, 0.5, 0.0]
-    p = Params(Rcap=0.3, Ballee=0.01, homeostasis=0.5, costM=0)
-    t, y = simulate_rate_stress(base_model, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.5)
-
+    p = Params(Rcap=0.5, homeostasis=0.5)
+    t,y = simulate_rate_stress(base_model, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.5)
     B, P = y[3], y[4]
     ax = axes[2]
     ax.plot(t, B, color=COL_B, lw=2)
@@ -199,17 +202,17 @@ def fig2a_envInstabilityOnly():
 
     y0 = [0.5, 0.5, 0.01, 0.5, 0.0]
     stress_start, stress_end, t_total = 150, 160, 400
-    dB_stress = 0.5  
+    dB_stress = 0.46
 
     conditions = [
-        ("Feedback off",Params(Rcap=0.5, Ballee=0.01, homeostasis=0), COL_BAD),
-        ("Feedback on (recovery only)",Params(Rcap=0.5, Ballee=0.01, homeostasis=0.9), COL_GOOD),
+        ("Feedback off",Params(Rcap=0.5, homeostasis=0), COL_BAD),
+        ("Feedback on (recovery only)",Params(Rcap=0.5, homeostasis=1), COL_GOOD),
     ]
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
 
     for ax, (title, p_post, color) in zip(axes, conditions):
-        p_pre = Params(Rcap=0.3, Ballee=0.005, homeostasis=0, costM=0)  # fresh copy each time
+        p_pre = Params(Rcap=0.5, homeostasis=0) 
         t, y = rate_stress_and_switch(base_model, y0, t_total, p_pre, p_post, stress_start, stress_end, "dB", dB_stress)
         B,P = y[3],y[4]
 
@@ -243,15 +246,15 @@ def fig2b_AllInstabilitiesAllInterventions():
     #comparison of applying only none vs all interventions
 
     y0 = [0.5, 0.5, 0.1, 0.49, 0.01, 0.0]
-    STRESS = dict(Rcap=0.3, Ballee=0.01)
-    stress_start, stress_end, dB_stress, t_total = 250, 260, 0.6, 500
+    STRESS = dict(Rcap=0.5)
+    stress_start, stress_end, dB_stress, t_total = 250, 260, 0.65, 500
 
     #no interventions
-    p_frag = Params(**STRESS, coupled_production=False, cost=0.05, selfreg=0, homeostasis=0)
+    p_frag = Params(**STRESS, coupled_production=False, cost=0.1, sA=0, homeostasis=0)
     t1, y1 = simulate_rate_stress(evo_model, y0, t_total, p_frag, stress_start, stress_end, "dB", dB_stress)
 
     #three interventions
-    p_fix = Params(**STRESS, coupled_production=True, cost=0.05, selfreg=0.01, homeostasis=0.5)
+    p_fix = Params(**STRESS, coupled_production=True, cost=0.1, sA=0.5, homeostasis=0.5)
     t2, y2 = simulate_rate_stress(evo_model, y0, t_total, p_fix, stress_start, stress_end, "dB", dB_stress)
 
     fig, axes = plt.subplots(2, 2, figsize=(11, 6.5), sharex="col")
@@ -292,11 +295,11 @@ def fig2b_AllInstabilitiesAllInterventions():
 def fig2c_AllInstabilitiesSingleIntervention():
     #
     y0 = [0.5, 0.5, 0.1, 0.49, 0.01, 0.0]
-    STRESS = dict(Rcap=0.3, Ballee=0.01)
-    stress_start, stress_end, dB_stress, t_total = 250, 260, 0.6, 500
+    STRESS = dict(Rcap=0.5)
+    stress_start, stress_end, dB_stress, t_total = 250, 260, 0.65, 500
 
     conditions = [
-        ("A. Evolutionary only\n(coupling)", dict(coupled_production=True, cost=0.1, selfreg=0, homeostasis=0)),
+        ("A. Evolutionary only\n(coupling)", dict(coupled_production=True, cost=0.2, selfreg=0, homeostasis=0)),
         ("B. Ecological only\n(self regulation)", dict(coupled_production=False, cost=0.1, selfreg=0.01, homeostasis=0)),
         ("C. Perturbation only", dict(coupled_production=False, cost=0.1, selfreg=0, homeostasis=0.5)),
     ]
@@ -327,69 +330,155 @@ def fig2c_AllInstabilitiesSingleIntervention():
 
 def fig3_phaseDiagram():
     #comparison of production for different combinations of h,f,s
-    #combinations used: s=2 or s=0, Rcap=1.5 or Rcap=1.0
-    y0 = [1, 0.5, 0.1, 0.49, 0.01, 0.0]
-    STRESS = dict(Rcap=1.5, Ballee=0.0001)
-    #STRESS = dict(Rcap=1.0, Ballee=0.0001)
-    stress_start, stress_end, dB_stress = 250, 260, 0.9
+    #combinations used: h=0 or h=1, Rcap=1.0 or Rcap=2
 
-    selfreg_panels = [0, 2]
+    y0 = [1, 0.5, 0.1, 0.49, 0.01, 0.0]
+    STRESS = dict(Rcap=2)
+    h_vals = [0.0, 1.0]
+    stress_start, stress_end, dB_stress = 250, 260, 0.9
+    sA_vals = np.linspace(0, 3, 50)
     cost_vals = np.linspace(0, 1, 50)
-    homeo_vals = np.linspace(0, 1, 50)
+    
 
     all_grids = []
+    for h in h_vals:
+        P_grid = np.zeros((len(cost_vals), len(sA_vals)))
+        for i, cost in enumerate(cost_vals):
+            for j, sA in enumerate(sA_vals):
+                p = Params(**STRESS, coupled_production=True, cost=cost, sA=sA, homeostasis=h)
 
-    for sr in selfreg_panels:
-        P_grid = np.zeros((len(cost_vals), len(homeo_vals)))
-
-        for j, homeo in enumerate(homeo_vals):
-            for i, cost in enumerate(cost_vals):
-
-                p = Params(**STRESS, coupled_production=True, cost=cost, selfreg=sr, homeostasis=homeo)
+                # Pre-stress dynamics
                 sol = simulate(evo_model, y0, (0, 250), p, n=800)
                 B_pre = sol.y[3, -1] + sol.y[4, -1]
-
                 if B_pre < 1e-3:
                     P_grid[i, j] = 0.0
                     continue
 
+                # Apply stress pulse
                 t, y = simulate_rate_stress(evo_model, y0, 500, p, stress_start, stress_end, "dB", dB_stress, n=800)
 
+                # Post-stress productivity
                 B_final = (y[3] + y[4])[-1]
-                P_grid[i, j] = y[5, -1] if B_final > 1e-3 else 0.0
+                P_grid[i, j] = (y[5, -1] if B_final > 1e-3 else 0.0)
 
         all_grids.append(P_grid)
 
+    # Common color scale across all panels
     vmax = max(g.max() for g in all_grids)
     norm = Normalize(vmin=0, vmax=vmax)
-
     cmap = sns.color_palette("Blues", as_cmap=True)
-    fig, axes = plt.subplots(1,len(selfreg_panels),figsize=(17, 4.6),sharey=True)
 
-    for ax, sr, P_grid in zip(axes, selfreg_panels, all_grids):
+    fig, axes = plt.subplots(1, len(h_vals), figsize=(18, 4.5), sharex=True, sharey=True)
+
+    for ax, h, P_grid in zip(axes, h_vals, all_grids):
         P_plot = np.maximum(P_grid, 0)
-        mesh = ax.pcolormesh(homeo_vals, cost_vals, P_plot, cmap=cmap, norm=norm, shading="nearest")
-
-        ax.set_xlabel("homeostasis")
-        ax.set_title(f"self-regulation = {sr}")
+        mesh = ax.pcolormesh(sA_vals, cost_vals, P_plot, cmap=cmap, norm=norm, shading="nearest")
+        ax.set_title(rf"$h = {h}$")
+        ax.set_xlabel(r"self-regulation $s_A$")
         style_ax(ax)
+    axes[0].set_ylabel(r"cost $f$")
 
-    axes[0].set_ylabel("cost f")
     cbar = fig.colorbar(mesh, ax=axes, shrink=0.85, pad=0.02)
-    cbar.set_label(f"post-shock steady-state P ")
-
-    fig.savefig(f"{OUT}/fig3_phaseDiagram.pdf", bbox_inches="tight")
+    cbar.set_label("Post-stress steady-state productivity $P$")
+    fig.tight_layout()
+    fig.savefig(f"{OUT}/fig3_phaseDiagram.pdf",bbox_inches="tight")
     plt.close(fig)
 
 
+def figS1_stressSwitch():
+    #proposed stress-response mechanism
+    fig, axes = plt.subplots(2, 2, figsize=(12, 6))
+
+    # a. Increase death rate for B, static cost
+    y0 = [0.5, 0.5, 0.1, 0.5, 0.0]
+    p = Params(Rcap=0.5, homeostasis=0)
+    t, y = simulate_rate_stress(base_model, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.5)
+
+    B, P = y[3], y[4]
+    ax = axes[0,0]
+    ax.plot(t, B, color=COL_B, lw=2)
+    ax.axvline(150, color="grey", lw=1, ls="--")
+    ax.axvline(160, color="grey", lw=1, ls="--")
+    ax.text(150, ax.get_ylim()[1]*0.05, " start", fontsize=8, color="grey")
+    ax.text(160, ax.get_ylim()[1]*0.05, " end", fontsize=8, color="grey")
+    ax.set_xlabel("time"); ax.set_ylabel("species B biomass")
+    ax2 = ax.twinx()
+    ax2.plot(t, P, color=COL_P, lw=1.6, ls="--")
+    ax2.set_ylabel("product P", color=COL_P)
+    ax2.spines["top"].set_visible(False)
+    ax.set_ylim(0, 0.6)
+    ax2.set_ylim(0, 1.5)
+    style_ax(ax)
+
+    # b. Increase death rate for B, dynamic cost
+    y0 = [0.5, 0.5, 0.1, 0.5, 0.0]
+    p = Params(Rcap=0.5, homeostasis=0)
+    t, y = simulate_rate_stress(base_model_stressSwitch, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.5)
+
+    B, P = y[3], y[4]
+    ax = axes[0,1]
+    ax.plot(t, B, color=COL_B, lw=2)
+    ax.axvline(150, color="grey", lw=1, ls="--")
+    ax.axvline(160, color="grey", lw=1, ls="--")
+    ax.text(150, ax.get_ylim()[1]*0.05, " start", fontsize=8, color="grey")
+    ax.text(150, ax.get_ylim()[1]*0.05, " end", fontsize=8, color="grey")
+    ax.set_xlabel("time"); ax.set_ylabel("species B biomass")
+    ax2 = ax.twinx()
+    ax2.plot(t, P, color=COL_P, lw=1.6, ls="--")
+    ax2.set_ylabel("product P", color=COL_P)
+    ax2.spines["top"].set_visible(False)
+    ax.set_ylim(0, 0.6)
+    ax2.set_ylim(0, 1.5)
+    style_ax(ax)
+
+    # c. No stress, static cost
+    y0 = [0.5, 0.5, 0.1, 0.5, 0.0]
+    p = Params(Rcap=0.5, homeostasis=0)
+    t, y = simulate_rate_stress(base_model, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.15)
+
+    B, P = y[3], y[4]
+    ax = axes[1,0]
+    ax.plot(t, B, color=COL_B, lw=2)
+    ax.set_xlabel("time"); ax.set_ylabel("species B biomass")
+    ax2 = ax.twinx()
+    ax2.plot(t, P, color=COL_P, lw=1.6, ls="--")
+    ax2.set_ylabel("product P", color=COL_P)
+    ax2.spines["top"].set_visible(False)
+    ax.set_ylim(0, 0.6)
+    ax2.set_ylim(0, 1.5)
+    style_ax(ax)
+
+    # d. No stress, dynamic cost
+    y0 = [0.5, 0.5, 0.1, 0.5, 0.0]
+    p = Params(Rcap=0.5, homeostasis=0)
+    t, y = simulate_rate_stress(base_model_stressSwitch, y0, 400, p, stress_start=150, stress_end=160, rate_name="dB", stress_value=0.15)
+
+    B, P = y[3], y[4]
+    ax = axes[1,1]
+    ax.plot(t, B, color=COL_B, lw=2)
+    ax.set_xlabel("time"); ax.set_ylabel("species B biomass")
+    ax2 = ax.twinx()
+    ax2.plot(t, P, color=COL_P, lw=1.6, ls="--")
+    ax2.set_ylabel("product P", color=COL_P)
+    ax2.spines["top"].set_visible(False)
+    ax.set_ylim(0, 0.6)
+    ax2.set_ylim(0, 1.5)
+    style_ax(ax)
+
+
+    fig.tight_layout()
+    fig.savefig(f"{OUT}/figS1_stressSwitch.pdf", bbox_inches="tight")
+    plt.close(fig)
+
 
 if __name__ == "__main__":
-    fig0_baseline()
+    #fig0_baseline()
     fig1a_threeInstabilities()
     fig1b_threeInterventions()
     fig2a_envInstabilityOnly()
     fig2b_AllInstabilitiesAllInterventions()
     fig2c_AllInstabilitiesSingleIntervention()
     fig3_phaseDiagram()
-    print("done")
+    figS1_stressSwitch()
 
+    print("done")

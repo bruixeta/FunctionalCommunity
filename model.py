@@ -45,15 +45,18 @@ class Params:
         self.KB = 0.5       # half-saturation of B on M
         self.dB = 0.15      # death rate of B
         self.qM = 1.0       # M consumed per unit B growth
-        self.Ballee = 0.0   # Allee threshold: B below this goes extinct
+        self.Ballee = 0.01   
+        self.Aallee = 0.1
 
         # B -> P 
         self.pP = 1.0       # production rate of P (P produced per unit B growth)
         self.dP = 0.02      # P degradation
-        self.cost = 0.35    # fraction of growth diverted to making P (f)
+        self.cost = 0.5    # fraction of growth diverted to making P (f)
+        self.Kf = 0.1      # density threshold of B (for B to stop generating P to invest in growth)
 
         # feedbacks (default off)
         self.selfreg = 0.0       # B self regulation negative feedback (ecological fix)
+        self.sA = 0.0 # A self regulation negative feedback (ecological fix - Review try)
         self.coupled_production = False  # obligate P production tied to growth (evolutionary fix)
         self.homeostasis = 0 #intensity of compensation (h)
         self.costM = 0
@@ -72,12 +75,39 @@ def base_model(t, y, p: Params, pulse=None):
 
     reg = p.homeostasis / (M+1)
     extraM = muA * A * reg
-    dAdt = muA * A - p.costM * extraM - p.dA * A
-    dMdt = muA * A * (1 + reg) - p.qM * muB * B - p.dM * M
+
+    Aallee = A / (A + p.Aallee) if p.Aallee > 0 else 1.0
+    dAdt = muA * A * Aallee - p.costM * extraM - p.dA * A - p.sA * A**2 
+    dMdt = muA * A * (1 + reg) - p.qM * muB * B - p.dM * M 
 
     allee = B / (B + p.Ballee) if p.Ballee > 0 else 1.0
     dBdt = muB * (1 - p.cost) * B * allee - p.dB * B - p.selfreg * B**2
     dPdt = p.pP * muB * B * p.cost - p.dP * P
+
+    dydt = np.array([dRdt, dAdt, dMdt, dBdt, dPdt])
+
+    return dydt
+
+def base_model_stressSwitch(t, y, p: Params, pulse=None):
+    #base 5-state model (for ecological & environmental)
+    R, A, M, B, P = np.maximum(y, 0)
+
+    muA = p.muA_max * monod(R, p.KA)
+    muB = p.muB_max * monod(M, p.KB)
+
+    dRdt = p.rR * R * (1 - R / p.Rcap) - p.qR * muA * A
+
+    reg = p.homeostasis / (M+1)
+    extraM = muA * A * reg
+    Aallee = A / (A + p.Aallee) if p.Aallee > 0 else 1.0
+    dAdt = muA * A * Aallee - p.costM * extraM - p.dA * A - p.sA * A**2
+    dMdt = muA * A * (1 + reg) - p.qM * muB * B - p.dM * M 
+
+    f = p.cost * B*B / (B*B+p.Kf)
+
+    allee = B / (B + p.Ballee) if p.Ballee > 0 else 1.0
+    dBdt = muB * (1 - f) * B * allee - p.dB * B - p.selfreg * B**2
+    dPdt = p.pP * muB * B * f - p.dP * P
 
     dydt = np.array([dRdt, dAdt, dMdt, dBdt, dPdt])
 
@@ -94,7 +124,8 @@ def evo_model(t, y, p: Params):
 
     reg = p.homeostasis / (M+1)
     extraM = muA * A * reg
-    dAdt = muA * A - p.costM * extraM - p.dA * A
+    Aallee = A / (A + p.Aallee) if p.Aallee > 0 else 1.0
+    dAdt = muA * A * Aallee - p.costM * extraM - p.dA * A - p.sA * A**2
     
     muB = p.muB_max * monod(M, p.KB)
     allee = B / (B + p.Ballee) if p.Ballee > 0 else 1.0
@@ -119,26 +150,6 @@ def simulate(model, y0, t_span, p, n=400, **kwargs):
     t_eval = np.linspace(*t_span, n)
     sol = solve_ivp(model, t_span, y0, args=(p,), t_eval=t_eval, method="LSODA", rtol=1e-8, atol=1e-10, **kwargs)
     return sol
-
-def simulate_with_extinction(model, y0, t_span, p, n=400, threshold=0.001):
-    #Used for the case of only ecological instability (since Ballee=0, and we want the population to go exctinct if it reaches 0, even if mathematically it bounces back)
-    t_eval = np.linspace(*t_span, n)
-    sol = solve_ivp(model, t_span, y0, args=(p,), t_eval=t_eval, method="LSODA", rtol=1e-8, atol=1e-10,dense_output=True)
-    
-    t = sol.t
-    y = sol.y.copy()
-    
-    t_dense = np.linspace(t_span[0], t_span[1], 100000)
-    B_dense = sol.sol(t_dense)[3] 
-    
-    extinct_indices = np.where(B_dense <= threshold)[0]
-    
-    if len(extinct_indices) > 0:
-        t_extinct = t_dense[extinct_indices[0]]
-        # Set to zero all points in t_eval from t_extinct onward
-        first_extinct_idx = np.searchsorted(t, t_extinct)
-        y[3, first_extinct_idx:] = 0.0
-    return t, y
 
 def simulate_rate_stress(model, y0, t_total, p, stress_start, stress_end, rate_name, stress_value, n=1500):
     #environmental instability, increase death rate of B for a fixed amount of time

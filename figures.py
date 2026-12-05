@@ -16,7 +16,7 @@ from model import (
     base_model_stressSwitch,
     )
 
-OUT = "figuresReviewFinal"   # name of folder to store the figures
+OUT = "figures"   # name of folder to store the figures
 Path(OUT).mkdir(exist_ok=True, parents=True)
 # plot style 
 plt.rcParams.update({"figure.dpi": 140,"savefig.dpi": 200,"font.size": 10.5,"axes.spines.top": False,"axes.spines.right": False,"axes.titlesize": 11.5,"axes.titleweight": "bold",})
